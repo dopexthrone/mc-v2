@@ -5,6 +5,7 @@ repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 service_name="${1:-semantic-compiler.service}"
+refresh_seconds="${SEMANTIC_COMPILER_MONITOR_INTERVAL:-600}"
 
 while true; do
   clear || true
@@ -26,6 +27,6 @@ while true; do
     | sort -r \
     | sed -n '1,10p'
 
-  printf '\nPress Ctrl+C to close this monitor. Refreshes every 5s.\n'
-  sleep 5
+  printf '\nPress Ctrl+C to close this monitor. Refreshes every %ss.\n' "$refresh_seconds"
+  sleep "$refresh_seconds"
 done
