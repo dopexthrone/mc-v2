@@ -22,6 +22,11 @@ while true; do
   printf '\nState\n'
   sed -n '1,160p' .semantic-compiler/state.json 2>/dev/null || printf 'No state file yet.\n'
 
+  printf '\nRecursive summaries\n'
+  find builds -path '*/recursive/summary.json' -type f -printf '%TY-%Tm-%Td %TH:%TM %p\n' 2>/dev/null \
+    | sort -r \
+    | sed -n '1,6p'
+
   printf '\nRecent builds\n'
   find builds -maxdepth 1 -mindepth 1 -type d -printf '%TY-%Tm-%Td %TH:%TM %p\n' 2>/dev/null \
     | sort -r \

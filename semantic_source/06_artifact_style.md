@@ -15,6 +15,7 @@ Agent artifacts:
 - include ownership
 - include stop conditions
 - avoid repeating large context
+- make `next_actions` bounded enough for recursive child compiles
 
 Machine artifacts:
 
@@ -30,5 +31,6 @@ Operations artifacts:
 - log locations
 - rollback path
 - current policy
+- recursion limits and budget state
 
 The compiler should choose useful structure over impressive language.

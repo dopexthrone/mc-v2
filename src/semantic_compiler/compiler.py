@@ -73,7 +73,12 @@ class SemanticCompiler:
         )
         manifest["artifact_count"] = len(artifacts) + 1
         artifacts["manifest.json"] = _stable_json(manifest)
-        return CompileResult(manifest=manifest, semantic_ir=semantic_ir, artifacts=artifacts)
+        return CompileResult(
+            manifest=manifest,
+            semantic_ir=semantic_ir,
+            artifacts=artifacts,
+            payload=payload,
+        )
 
     def _prepare(self, raw_intent: str, source_name: str) -> tuple[Any, dict[str, Any]]:
         compile_input = CompileInput(

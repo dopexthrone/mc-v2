@@ -22,3 +22,16 @@ The second loop is self-compilation:
 
 Success is not a perfect first compile. Success is a loop that can keep converting ambiguous intent
 into safer, clearer, more executable structure while preserving evidence.
+
+The third loop is recursive breadth/depth expansion:
+
+1. Read `next_actions` from a valid compile.
+2. Convert bounded actions into child intents.
+3. Compile child intents under depth, breadth, and per-scan model-call budgets.
+4. Store child intents under `.semantic-compiler/recursive_intents/`.
+5. Store child artifacts under `builds/recursive/`.
+6. Track every child by root digest, parent digest, depth, breadth, and compile digest.
+7. Continue deferred branches in later scans without repeating completed model calls.
+
+Recursive growth is useful only when it stays auditable. The harness must prefer slow, inspectable
+expansion over uncontrolled fan-out.

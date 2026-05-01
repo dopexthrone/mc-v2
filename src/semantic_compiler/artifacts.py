@@ -66,6 +66,7 @@ def build_artifacts(
         "source/semantic_source.md": source.text,
         "prompt/compile_prompt.md": prompt,
         "model/raw_response.txt": cpu_result.raw_text,
+        "model/parsed_response.json": _json(payload or {}),
         "model/validation.json": _json(
             {
                 "valid": valid,

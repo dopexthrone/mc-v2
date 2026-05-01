@@ -44,5 +44,10 @@ The JSON object must contain:
 Markdown artifacts must be practical and concise. They are not essays. They are work surfaces for
 humans and agents.
 
+`next_actions` is the recursion surface. Each item should be a bounded child intent candidate with
+enough context for a later compile. Prefer objects with `title`, `description`, `owner`, `paths`,
+`acceptance_checks`, and `rollback_note`. The harness may compile these actions breadth-first under
+hard depth and breadth limits.
+
 If the input intent is confused, incomplete, or grandiose, compile the safest executable slice that
 preserves the long-term direction. Do not ask for clarification during unattended runs.

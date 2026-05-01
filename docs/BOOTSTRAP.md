@@ -26,6 +26,7 @@ The launcher:
 - Runs doctor, lint, tests, and one compile scan.
 - Seeds `intents/semantic-compiler.md` if no intent exists.
 - Auto-detects an Ollama model, preferring `qwen3-coder:30b`.
+- Enables bounded recursive self-compilation by default.
 - Installs and starts the user systemd service.
 - Writes logs to `logs/semantic-compiler.log` and `logs/semantic-compiler.err.log`.
 
@@ -33,6 +34,16 @@ Override model selection:
 
 ```bash
 SEMANTIC_COMPILER_CPU=ollama SEMANTIC_COMPILER_MODEL=qwen3-coder:30b ./scripts/launch.sh
+```
+
+Override recursion limits:
+
+```bash
+SEMANTIC_COMPILER_RECURSIVE=1 \
+SEMANTIC_COMPILER_RECURSIVE_MAX_DEPTH=2 \
+SEMANTIC_COMPILER_RECURSIVE_MAX_BREADTH=2 \
+SEMANTIC_COMPILER_RECURSIVE_MAX_COMPILES=1 \
+./scripts/launch.sh
 ```
 
 Manual foreground mode:
@@ -44,6 +55,7 @@ uv run semantic-compiler run-loop --intents intents --out builds --interval 60
 ```
 
 Every changed intent or English source change creates a new digest-addressed build directory.
+Valid `next_actions` may also produce recursive child builds under `builds/recursive/`.
 
 ## User Service
 

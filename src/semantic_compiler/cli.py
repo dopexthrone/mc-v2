@@ -13,6 +13,7 @@ from semantic_compiler.artifacts import write_artifacts
 from semantic_compiler.compiler import SemanticCompiler
 from semantic_compiler.english_source import load_english_source
 from semantic_compiler.llm_cpu import config_from_env
+from semantic_compiler.recursive import RecursiveConfig, expand_recursively, recursive_complete_key
 
 try:
     from rich import box
@@ -57,6 +58,35 @@ def main(argv: list[str] | None = None) -> int:
     loop_parser.add_argument("--interval", type=int, default=60, help="Seconds between scans.")
     loop_parser.add_argument("--profile", default="autonomous-safe", help="Autonomy profile.")
     _add_cpu_args(loop_parser)
+    loop_parser.add_argument(
+        "--recursive",
+        action=argparse.BooleanOptionalAction,
+        default=_env_bool("SEMANTIC_COMPILER_RECURSIVE", False),
+        help="Compile model-generated next_actions into bounded child intents.",
+    )
+    loop_parser.add_argument(
+        "--max-depth",
+        type=int,
+        default=int(_env("SEMANTIC_COMPILER_RECURSIVE_MAX_DEPTH", "2")),
+        help="Maximum recursive child depth.",
+    )
+    loop_parser.add_argument(
+        "--max-breadth",
+        type=int,
+        default=int(_env("SEMANTIC_COMPILER_RECURSIVE_MAX_BREADTH", "2")),
+        help="Maximum next_actions compiled per parent.",
+    )
+    loop_parser.add_argument(
+        "--max-recursive-compiles",
+        type=int,
+        default=int(_env("SEMANTIC_COMPILER_RECURSIVE_MAX_COMPILES", "2")),
+        help="Maximum recursive child compiles per root per scan.",
+    )
+    loop_parser.add_argument(
+        "--recursive-intents",
+        default=_env("SEMANTIC_COMPILER_RECURSIVE_INTENTS", ".semantic-compiler/recursive_intents"),
+        help="Directory for generated recursive child intents.",
+    )
     loop_parser.add_argument("--once", action="store_true", help="Scan once and exit.")
     loop_parser.set_defaults(func=_run_loop_command)
 
@@ -141,15 +171,34 @@ def _run_loop_command(args: argparse.Namespace) -> int:
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state = _load_state(state_path)
     compiler = _compiler_from_args(args)
+    recursive_config = _recursive_config_from_args(args)
 
     while True:
         changed = 0
         compiled: list[str] = []
+        recursive_reports: list[str] = []
         for intent_path in sorted(intents_dir.glob("*.md")):
             raw = intent_path.read_text(encoding="utf-8")
             planned_digest = compiler.planned_digest(raw)
             previous = state.get(str(intent_path))
             if previous == planned_digest:
+                if recursive_config.enabled and not state.get(
+                    recursive_complete_key(intent_path, planned_digest)
+                ):
+                    existing_output = state.get(f"{str(intent_path)}:output")
+                    if isinstance(existing_output, str) and Path(existing_output).exists():
+                        report = expand_recursively(
+                            compiler=compiler,
+                            root_intent_path=intent_path,
+                            root_intent=raw,
+                            root_digest=planned_digest,
+                            root_output=Path(existing_output),
+                            root_payload=None,
+                            output_root=output_root,
+                            state=state,
+                            config=recursive_config,
+                        )
+                        recursive_reports.append(_recursive_report_line(intent_path.name, report))
                 continue
             result = compiler.compile(raw, source_name=str(intent_path))
             destination = output_root / f"{intent_path.stem}-{result.digest}"
@@ -160,11 +209,28 @@ def _run_loop_command(args: argparse.Namespace) -> int:
             compiled.append(
                 f"{intent_path.name}->{result.digest}:valid={result.manifest['valid_model_output']}"
             )
+            if recursive_config.enabled:
+                report = expand_recursively(
+                    compiler=compiler,
+                    root_intent_path=intent_path,
+                    root_intent=raw,
+                    root_digest=result.digest,
+                    root_output=destination,
+                    root_payload=result.payload,
+                    output_root=output_root,
+                    state=state,
+                    config=recursive_config,
+                )
+                recursive_reports.append(_recursive_report_line(intent_path.name, report))
             changed += 1
         state["last_scan_unix"] = int(time.time())
         _write_state(state_path, state)
         detail = "; ".join(compiled) if compiled else "no changes"
-        print(f"scan complete: {changed} changed intent(s); {detail}", flush=True)
+        recursive_detail = "; ".join(recursive_reports) if recursive_reports else "recursive idle"
+        print(
+            f"scan complete: {changed} changed intent(s); {detail}; {recursive_detail}",
+            flush=True,
+        )
         if args.once:
             return 0
         time.sleep(max(args.interval, 1))
@@ -218,6 +284,28 @@ def _compiler_from_args(args: argparse.Namespace) -> SemanticCompiler:
             command=args.model_command,
             timeout_seconds=args.timeout,
         ),
+    )
+
+
+def _recursive_config_from_args(args: argparse.Namespace) -> RecursiveConfig:
+    return RecursiveConfig(
+        enabled=bool(args.recursive),
+        max_depth=max(args.max_depth, 0),
+        max_breadth=max(args.max_breadth, 0),
+        max_compiles_per_scan=max(args.max_recursive_compiles, 0),
+        intent_root=Path(args.recursive_intents),
+    )
+
+
+def _recursive_report_line(root_name: str, report: object) -> str:
+    compiled = len(getattr(report, "compiled", []))
+    skipped = len(getattr(report, "skipped", []))
+    deferred = len(getattr(report, "deferred", []))
+    invalid = len(getattr(report, "invalid", []))
+    complete = getattr(report, "complete", False)
+    return (
+        f"{root_name}:recursive compiled={compiled},skipped={skipped},"
+        f"deferred={deferred},invalid={invalid},complete={complete}"
     )
 
 
@@ -285,3 +373,14 @@ def _load_state(path: Path) -> dict[str, object]:
 
 def _write_state(path: Path, state: dict[str, object]) -> None:
     path.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _env(name: str, default: str) -> str:
+    import os
+
+    return os.getenv(name, default)
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    value = _env(name, "1" if default else "0").strip().lower()
+    return value in {"1", "true", "yes", "on"}

@@ -9,6 +9,11 @@ Environment=PYTHONUNBUFFERED=1
 Environment=SEMANTIC_COMPILER_CPU=ollama
 Environment=SEMANTIC_COMPILER_MODEL=qwen3-coder:30b
 Environment=SEMANTIC_COMPILER_TIMEOUT=900
+Environment=SEMANTIC_COMPILER_RECURSIVE=1
+Environment=SEMANTIC_COMPILER_RECURSIVE_MAX_DEPTH=2
+Environment=SEMANTIC_COMPILER_RECURSIVE_MAX_BREADTH=2
+Environment=SEMANTIC_COMPILER_RECURSIVE_MAX_COMPILES=1
+Environment=SEMANTIC_COMPILER_RECURSIVE_INTENTS=.semantic-compiler/recursive_intents
 ExecStart=/home/motherlabs/.local/bin/uv run semantic-compiler run-loop --intents intents --out builds --interval 60
 Restart=always
 RestartSec=10

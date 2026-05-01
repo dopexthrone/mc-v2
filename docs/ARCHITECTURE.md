@@ -55,6 +55,11 @@ The unattended loop watches `intents/`, hashes intent plus English source plus m
 the LLM CPU when the digest changes, validates output, and writes digest-addressed builds. Invalid
 model output becomes a diagnostic package instead of a hidden crash.
 
+When recursive mode is enabled, valid `next_actions` become generated child intents under
+`.semantic-compiler/recursive_intents/`. The harness compiles those children breadth-first with hard
+depth, breadth, and per-scan model-call limits, writing child artifacts under `builds/recursive/`.
+State keys include root digest, parent digest, depth, breadth, validity, and output path.
+
 ## Adapter Boundary
 
 Adapters translate semantic IR into target runtimes. OpenClaw is treated as one target, not the core architecture.

@@ -72,6 +72,7 @@ class CompileResult:
     manifest: JsonMap
     semantic_ir: JsonMap
     artifacts: dict[str, str] = field(default_factory=dict)
+    payload: JsonMap | None = None
 
     @property
     def digest(self) -> str:

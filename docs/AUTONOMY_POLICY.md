@@ -12,6 +12,8 @@ Allowed:
 - Run local tests, linters, and doctor checks.
 - Maintain `.semantic-compiler/state.json`.
 - Capture prompts, raw model responses, and validation results.
+- Generate recursive child intents under `.semantic-compiler/recursive_intents/`.
+- Compile recursive child intents inside configured depth, breadth, and per-scan limits.
 
 Requires policy extension:
 
@@ -28,6 +30,7 @@ Never allowed:
 - Deleting unrelated user files.
 - Disabling checks to pass a gate.
 - Promoting a release without a manifest and tests.
+- Unbounded recursive fan-out.
 
 ## Recursive Improvement Rule
 
