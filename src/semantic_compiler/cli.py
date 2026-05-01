@@ -11,6 +11,8 @@ from pathlib import Path
 from semantic_compiler import __version__
 from semantic_compiler.artifacts import write_artifacts
 from semantic_compiler.compiler import SemanticCompiler
+from semantic_compiler.english_source import load_english_source
+from semantic_compiler.llm_cpu import config_from_env
 
 try:
     from rich import box
@@ -38,12 +40,14 @@ def main(argv: list[str] | None = None) -> int:
     compile_parser.add_argument("intent", nargs="?", help="Path to intent markdown. Reads stdin if omitted.")
     compile_parser.add_argument("--out", default="builds/latest", help="Output directory.")
     compile_parser.add_argument("--profile", default="autonomous-safe", help="Autonomy profile.")
+    _add_cpu_args(compile_parser)
     compile_parser.add_argument("--json", action="store_true", help="Print manifest JSON.")
     compile_parser.set_defaults(func=_compile_command)
 
     tui_parser = subparsers.add_parser("tui", help="Open the human-facing terminal workbench.")
     tui_parser.add_argument("--out", default="builds/tui-session", help="Output directory.")
     tui_parser.add_argument("--profile", default="autonomous-safe", help="Autonomy profile.")
+    _add_cpu_args(tui_parser)
     tui_parser.set_defaults(func=_tui_command)
 
     loop_parser = subparsers.add_parser("run-loop", help="Compile changed intents repeatedly.")
@@ -52,6 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     loop_parser.add_argument("--state", default=".semantic-compiler/state.json", help="Loop state path.")
     loop_parser.add_argument("--interval", type=int, default=60, help="Seconds between scans.")
     loop_parser.add_argument("--profile", default="autonomous-safe", help="Autonomy profile.")
+    _add_cpu_args(loop_parser)
     loop_parser.add_argument("--once", action="store_true", help="Scan once and exit.")
     loop_parser.set_defaults(func=_run_loop_command)
 
@@ -64,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _compile_command(args: argparse.Namespace) -> int:
     raw_intent, source_name = _read_intent(args.intent)
-    compiler = SemanticCompiler(profile=args.profile)
+    compiler = _compiler_from_args(args)
     result = compiler.compile(raw_intent, source_name=source_name)
     written = write_artifacts(result, Path(args.out))
     if args.json:
@@ -78,7 +83,7 @@ def _tui_command(args: argparse.Namespace) -> int:
     if Console is None:
         print("Rich is not installed; falling back to plain compile prompt.")
         raw = input("Paste intent: ")
-        result = SemanticCompiler(profile=args.profile).compile(raw, source_name="tui")
+        result = _compiler_from_args(args).compile(raw, source_name="tui")
         write_artifacts(result, Path(args.out))
         print(f"Wrote {args.out} ({result.digest})")
         return 0
@@ -110,7 +115,7 @@ def _tui_command(args: argparse.Namespace) -> int:
         return 2
 
     with console.status("[cyan]Compiling semantic artifact package...[/cyan]"):
-        result = SemanticCompiler(profile=args.profile).compile(raw_intent, source_name="tui")
+        result = _compiler_from_args(args).compile(raw_intent, source_name="tui")
         written = write_artifacts(result, Path(args.out))
 
     console.print(
@@ -135,35 +140,50 @@ def _run_loop_command(args: argparse.Namespace) -> int:
     output_root.mkdir(parents=True, exist_ok=True)
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state = _load_state(state_path)
-    compiler = SemanticCompiler(profile=args.profile)
+    compiler = _compiler_from_args(args)
 
     while True:
         changed = 0
+        compiled: list[str] = []
         for intent_path in sorted(intents_dir.glob("*.md")):
             raw = intent_path.read_text(encoding="utf-8")
-            result = compiler.compile(raw, source_name=str(intent_path))
+            planned_digest = compiler.planned_digest(raw)
             previous = state.get(str(intent_path))
-            if previous == result.digest:
+            if previous == planned_digest:
                 continue
+            result = compiler.compile(raw, source_name=str(intent_path))
             destination = output_root / f"{intent_path.stem}-{result.digest}"
             write_artifacts(result, destination)
             state[str(intent_path)] = result.digest
             state[f"{str(intent_path)}:output"] = str(destination)
+            state[f"{str(intent_path)}:valid"] = result.manifest["valid_model_output"]
+            compiled.append(
+                f"{intent_path.name}->{result.digest}:valid={result.manifest['valid_model_output']}"
+            )
             changed += 1
         state["last_scan_unix"] = int(time.time())
         _write_state(state_path, state)
-        print(f"scan complete: {changed} changed intent(s)", flush=True)
+        detail = "; ".join(compiled) if compiled else "no changes"
+        print(f"scan complete: {changed} changed intent(s); {detail}", flush=True)
         if args.once:
             return 0
         time.sleep(max(args.interval, 1))
 
 
 def _doctor_command(_: argparse.Namespace) -> int:
+    cpu_config = config_from_env()
+    try:
+        source = load_english_source(Path("semantic_source"))
+        source_status = f"{source.digest} ({len(source.files)} files)"
+    except (OSError, ValueError) as exc:
+        source_status = f"missing: {exc}"
     checks = {
         "python": sys.version.split()[0],
         "git": _tool_version("git", ["git", "--version"]),
         "gh": _tool_version("gh", ["gh", "--version"]),
         "uv": _tool_version("uv", ["uv", "--version"]),
+        "english_source": source_status,
+        "cpu": cpu_config.identity,
     }
     if Console is None:
         for name, version in checks.items():
@@ -177,7 +197,28 @@ def _doctor_command(_: argparse.Namespace) -> int:
             style = "green" if version != "missing" else "red"
             table.add_row(name, f"[{style}]{version}[/{style}]")
         console.print(table)
-    return 0 if all(value != "missing" for value in checks.values()) else 1
+    return 0 if all(not value.startswith("missing") for value in checks.values()) else 1
+
+
+def _add_cpu_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--source", default="semantic_source", help="English compiler source directory.")
+    parser.add_argument("--cpu", choices=["diagnostic", "ollama", "command"], help="LLM CPU adapter.")
+    parser.add_argument("--model", help="Model name for the CPU adapter, for example qwen3-coder:30b.")
+    parser.add_argument("--model-command", help="Shell command that reads prompt on stdin and prints JSON.")
+    parser.add_argument("--timeout", type=int, help="Model invocation timeout in seconds.")
+
+
+def _compiler_from_args(args: argparse.Namespace) -> SemanticCompiler:
+    return SemanticCompiler(
+        profile=args.profile,
+        source_dir=args.source,
+        cpu_config=config_from_env(
+            mode=args.cpu,
+            model=args.model,
+            command=args.model_command,
+            timeout_seconds=args.timeout,
+        ),
+    )
 
 
 def _read_intent(path: str | None) -> tuple[str, str]:
@@ -190,13 +231,16 @@ def _read_intent(path: str | None) -> tuple[str, str]:
 def _print_compile_summary(out: str, manifest: dict[str, object], written: list[Path]) -> None:
     if Console is None:
         print(f"Wrote {len(written)} artifacts to {out}")
-        print(f"Digest: {manifest['intent_digest']}")
+        print(f"Compile digest: {manifest['compile_digest']}")
+        print(f"Valid model output: {manifest['valid_model_output']}")
         return
     console = Console()
     console.print(
         Panel(
             f"Output: [bold]{out}[/bold]\n"
-            f"Digest: [bold]{manifest['intent_digest']}[/bold]\n"
+            f"Compile digest: [bold]{manifest['compile_digest']}[/bold]\n"
+            f"Source digest: [bold]{manifest['source_digest']}[/bold]\n"
+            f"Valid model output: [bold]{manifest['valid_model_output']}[/bold]\n"
             f"Artifacts: [bold]{len(written)}[/bold]\n"
             f"Agent entrypoint: [bold]{manifest['entrypoints']['agent']}[/bold]",
             title="Semantic Compile Complete",

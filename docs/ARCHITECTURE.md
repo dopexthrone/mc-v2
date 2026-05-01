@@ -1,10 +1,17 @@
 # Architecture
 
-Semantic Compiler is organized around one stable object: the semantic IR.
+Semantic Compiler is organized around one corrected boundary:
+
+- English source is the compiler.
+- The LLM is the CPU.
+- Python is the deterministic harness.
+- Semantic IR is the primary compiled object.
 
 ```text
 vague intent
-  -> compiler core
+  -> English compiler source
+  -> LLM CPU
+  -> harness validation
   -> semantic IR
   -> human artifacts
   -> agent artifacts
@@ -15,7 +22,13 @@ vague intent
 
 ## Core Boundary
 
-The core compiler is deterministic and local-first. It does not need a model provider to compile the first artifact package. Model-backed expansion can be added later as an adapter that proposes changes to the IR, not as hidden control flow.
+The core compiler source lives in `semantic_source/*.md`. It defines identity, first principles,
+compile contract, harness contract, runtime policy, bootstrap loop, artifact style, and OpenClaw
+adapter semantics.
+
+The harness code must stay boring. It should not encode the semantic compiler in Python. It should
+make model execution deterministic around the edges: source hashes, prompt artifacts, raw responses,
+validation errors, output paths, state, logs, tests, and service supervision.
 
 ## Human Boundary
 
@@ -30,12 +43,17 @@ Agents should start from:
 - `agent/context.md`
 - `agent/build_graph.md`
 - `evals/checklist.md`
+- `source/semantic_source/`
+- `prompt/compile_prompt.md`
+- `model/validation.json`
 
 This is the token-efficiency contract. The agent does not need the entire original conversation unless the artifact package is insufficient.
 
 ## Runtime Boundary
 
-The unattended loop watches an `intents/` directory, compiles changed markdown files, and writes digest-addressed builds. This gives the project a launch-once operating mode without granting unsafe external autonomy.
+The unattended loop watches `intents/`, hashes intent plus English source plus model identity, invokes
+the LLM CPU when the digest changes, validates output, and writes digest-addressed builds. Invalid
+model output becomes a diagnostic package instead of a hidden crash.
 
 ## Adapter Boundary
 

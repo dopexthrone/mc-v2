@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import json
+import sys
+from pathlib import Path
 
 from semantic_compiler.artifacts import write_artifacts
 from semantic_compiler.compiler import SemanticCompiler
+from semantic_compiler.english_source import load_english_source
+from semantic_compiler.models import CPUConfig
 
 SEED_INTENT = """
 Build a semantic compiler for agentic systems from vague request.
@@ -12,33 +16,60 @@ OpenClaw adapter potential, autonomous compile loop, and release discipline.
 """
 
 
-def test_compile_generates_human_agent_machine_and_ops_artifacts(tmp_path):
-    result = SemanticCompiler().compile(SEED_INTENT, source_name="test")
+def test_english_source_is_the_compiler_source():
+    source = load_english_source(Path("semantic_source"))
+
+    assert "00_identity.md" in source.files
+    assert "The source language is natural English" in source.files["00_identity.md"]
+    assert "The LLM is the execution substrate" in source.files["01_first_principles.md"]
+    assert len(source.digest) == 16
+
+
+def test_diagnostic_compile_generates_harness_artifacts(tmp_path):
+    compiler = SemanticCompiler(cpu_config=CPUConfig(mode="diagnostic"))
+    result = compiler.compile(SEED_INTENT, source_name="test")
     written = write_artifacts(result, tmp_path)
     relative = {path.relative_to(tmp_path).as_posix() for path in written}
 
-    assert "manifest.json" in relative
-    assert "ir/semantic_ir.json" in relative
+    assert result.manifest["valid_model_output"] is False
+    assert "prompt/compile_prompt.md" in relative
+    assert "model/raw_response.txt" in relative
+    assert "model/validation.json" in relative
+    assert "source/semantic_source/00_identity.md" in relative
+    assert result.semantic_ir["schema"] == "semantic-compiler.harness_diagnostic/v1"
+
+
+def test_command_cpu_compile_generates_v2_ir(tmp_path):
+    command = f"{sys.executable} tests/fixtures/mock_model_cpu.py"
+    compiler = SemanticCompiler(cpu_config=CPUConfig(mode="command", command=command))
+    result = compiler.compile(SEED_INTENT, source_name="test")
+    written = write_artifacts(result, tmp_path)
+    relative = {path.relative_to(tmp_path).as_posix() for path in written}
+    ir = json.loads((tmp_path / "ir/semantic_ir.json").read_text(encoding="utf-8"))
+
+    assert result.manifest["valid_model_output"] is True
+    assert result.manifest["artifact_count"] == len(result.artifacts)
     assert "human/brief.md" in relative
     assert "agent/context.md" in relative
     assert "ops/autonomy_policy.md" in relative
     assert "adapters/openclaw.md" in relative
     assert "evals/checklist.md" in relative
+    assert ir["schema"] == "semantic-compiler.ir/v2"
+    assert ir["source_digest"] == result.manifest["source_digest"]
 
 
-def test_manifest_is_stable_and_points_to_entrypoints():
-    first = SemanticCompiler().compile(SEED_INTENT, source_name="test")
-    second = SemanticCompiler().compile(SEED_INTENT, source_name="test")
+def test_compile_digest_includes_english_source(tmp_path):
+    source_copy = tmp_path / "semantic_source"
+    source_copy.mkdir()
+    for path in Path("semantic_source").glob("*.md"):
+        (source_copy / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
 
-    assert first.digest == second.digest
-    assert first.manifest["entrypoints"]["agent"] == "agent/context.md"
-    assert first.manifest["artifact_count"] == len(first.artifacts)
+    compiler = SemanticCompiler(source_dir=source_copy, cpu_config=CPUConfig(mode="diagnostic"))
+    first = compiler.compile(SEED_INTENT, source_name="test")
+    identity = source_copy / "00_identity.md"
+    identity.write_text(identity.read_text(encoding="utf-8") + "\nNew semantic line.\n", encoding="utf-8")
+    second = compiler.compile(SEED_INTENT, source_name="test")
 
-
-def test_semantic_ir_contains_token_strategy_and_release_loop():
-    result = SemanticCompiler().compile(SEED_INTENT, source_name="test")
-    ir = json.loads(result.artifacts["ir/semantic_ir.json"])
-
-    assert ir["token_strategy"]["goal"].startswith("Maximize")
-    assert "continuous local compile" in ir["release_loop"]["cadence"]
-    assert any(capability["id"] == "runtime.loop" for capability in ir["capabilities"])
+    assert first.manifest["intent_digest"] == second.manifest["intent_digest"]
+    assert first.manifest["source_digest"] != second.manifest["source_digest"]
+    assert first.digest != second.digest

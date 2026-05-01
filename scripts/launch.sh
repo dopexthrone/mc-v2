@@ -14,6 +14,38 @@ if [[ -z "$uv_bin" ]]; then
   exit 1
 fi
 
+detect_ollama_model() {
+  if ! command -v ollama >/dev/null 2>&1; then
+    return 1
+  fi
+  local models
+  models="$(ollama list 2>/dev/null | awk 'NR > 1 {print $1}')"
+  if grep -qx "qwen3-coder:30b" <<<"$models"; then
+    printf '%s\n' "qwen3-coder:30b"
+    return 0
+  fi
+  local latest_mother
+  latest_mother="$(grep '^mother:' <<<"$models" | head -n 1 || true)"
+  if [[ -n "$latest_mother" ]]; then
+    printf '%s\n' "$latest_mother"
+    return 0
+  fi
+  return 1
+}
+
+if [[ -z "${SEMANTIC_COMPILER_CPU:-}" ]]; then
+  if [[ -n "${SEMANTIC_COMPILER_MODEL:-}" ]]; then
+    export SEMANTIC_COMPILER_CPU="ollama"
+  elif detected_model="$(detect_ollama_model)"; then
+    export SEMANTIC_COMPILER_CPU="ollama"
+    export SEMANTIC_COMPILER_MODEL="$detected_model"
+  else
+    export SEMANTIC_COMPILER_CPU="diagnostic"
+  fi
+fi
+
+export SEMANTIC_COMPILER_TIMEOUT="${SEMANTIC_COMPILER_TIMEOUT:-900}"
+
 mkdir -p intents builds logs .semantic-compiler "$service_dir"
 
 if ! compgen -G "intents/*.md" > /dev/null; then
@@ -23,6 +55,9 @@ fi
 echo "==> Installing dependencies"
 uv sync --extra dev
 
+echo "==> LLM CPU: ${SEMANTIC_COMPILER_CPU}"
+echo "==> Model: ${SEMANTIC_COMPILER_MODEL:-unset}"
+
 echo "==> Verifying compiler"
 uv run semantic-compiler doctor
 uv run ruff check .
@@ -30,6 +65,18 @@ uv run pytest
 uv run semantic-compiler run-loop --intents intents --out builds --once
 
 echo "==> Writing user service: $service_path"
+env_lines="Environment=PYTHONUNBUFFERED=1
+Environment=SEMANTIC_COMPILER_CPU=${SEMANTIC_COMPILER_CPU}
+Environment=SEMANTIC_COMPILER_TIMEOUT=${SEMANTIC_COMPILER_TIMEOUT}"
+if [[ -n "${SEMANTIC_COMPILER_MODEL:-}" ]]; then
+  env_lines="${env_lines}
+Environment=SEMANTIC_COMPILER_MODEL=${SEMANTIC_COMPILER_MODEL}"
+fi
+if [[ -n "${SEMANTIC_COMPILER_MODEL_COMMAND:-}" ]]; then
+  escaped_command="${SEMANTIC_COMPILER_MODEL_COMMAND//\"/\\\"}"
+  env_lines="${env_lines}
+Environment=\"SEMANTIC_COMPILER_MODEL_COMMAND=${escaped_command}\""
+fi
 cat > "$service_path" <<SERVICE
 [Unit]
 Description=Semantic Compiler unattended compile loop
@@ -38,7 +85,7 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=$repo_root
-Environment=PYTHONUNBUFFERED=1
+$env_lines
 ExecStart=$uv_bin run semantic-compiler run-loop --intents intents --out builds --interval 60
 Restart=always
 RestartSec=10

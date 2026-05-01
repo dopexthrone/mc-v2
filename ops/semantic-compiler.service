@@ -6,6 +6,9 @@ After=network-online.target
 Type=simple
 WorkingDirectory=/home/motherlabs/Desktop/semantic-compiler-codex-openai
 Environment=PYTHONUNBUFFERED=1
+Environment=SEMANTIC_COMPILER_CPU=ollama
+Environment=SEMANTIC_COMPILER_MODEL=qwen3-coder:30b
+Environment=SEMANTIC_COMPILER_TIMEOUT=900
 ExecStart=/home/motherlabs/.local/bin/uv run semantic-compiler run-loop --intents intents --out builds --interval 60
 Restart=always
 RestartSec=10

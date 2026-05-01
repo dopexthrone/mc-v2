@@ -8,8 +8,10 @@ Allowed:
 
 - Read and write repository files needed for compilation.
 - Write generated artifacts under `builds/` or an explicit output directory.
+- Call a configured local LLM CPU.
 - Run local tests, linters, and doctor checks.
 - Maintain `.semantic-compiler/state.json`.
+- Capture prompts, raw model responses, and validation results.
 
 Requires policy extension:
 
@@ -29,4 +31,6 @@ Never allowed:
 
 ## Recursive Improvement Rule
 
-Self-improvement must compile into a patch, tests, release notes, and rollback notes. The compiler can generate the next compiler task; it cannot silently promote it into trusted behavior.
+Self-improvement begins as English source changes under `semantic_source/`. Those changes must
+compile into artifacts, tests, release notes, and rollback notes. The compiler can generate the next
+compiler task; it cannot silently promote it into trusted behavior.
