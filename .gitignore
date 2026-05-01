@@ -1,0 +1,17 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+.pytest_cache/
+.ruff_cache/
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+coverage.xml
+.coverage
+htmlcov/
+builds/
+.semantic-compiler/

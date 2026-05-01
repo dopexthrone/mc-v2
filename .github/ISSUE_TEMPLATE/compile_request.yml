@@ -1,0 +1,22 @@
+name: Compile request
+description: Request a new semantic compile target.
+title: "[compile] "
+labels: ["compile-request"]
+body:
+  - type: textarea
+    id: intent
+    attributes:
+      label: Intent
+      description: Describe the system or capability at the highest useful abstraction level.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Runtime, policy, tool, deadline, or release constraints.
+  - type: textarea
+    id: success
+    attributes:
+      label: Success
+      description: What artifact, behavior, or release would make this complete?

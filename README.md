@@ -1,0 +1,76 @@
+# Semantic Compiler
+
+Semantic Compiler turns vague agentic-system intent into low-entropy build artifacts: semantic IR, human brief, agent context, team/tool specs, autonomy policy, eval checklist, runtime runbook, and adapter contracts.
+
+This repo is the first local bootstrap. It is designed to run unattended for compile loops, while keeping self-improvement observable, testable, and reversible.
+
+## Quick Start
+
+```bash
+uv sync --extra dev
+uv run semantic-compiler doctor
+uv run semantic-compiler compile examples/seed_intent.md --out builds/semantic-compiler-bootstrap
+```
+
+Human-facing TUI:
+
+```bash
+uv run semantic-compiler tui
+```
+
+Unattended compile loop:
+
+```bash
+mkdir -p intents builds
+uv run semantic-compiler run-loop --intents intents --out builds --interval 60
+```
+
+Browser workbench:
+
+```bash
+xdg-open web/index.html
+```
+
+## What It Emits
+
+- `manifest.json`: artifact manifest and entrypoints.
+- `ir/semantic_ir.json`: stable machine-readable compiler truth.
+- `human/brief.md`: compact human explanation.
+- `agent/context.md`: token-efficient agent handoff capsule.
+- `agent/team.yaml`: synthesized agent roles.
+- `agent/toolchain.yaml`: tool contracts and permission stance.
+- `ops/autonomy_policy.md`: unattended-run boundaries.
+- `ops/release_loop.md`: release and promotion protocol.
+- `adapters/openclaw.md`: adapter contract for OpenClaw-style runtimes.
+- `evals/checklist.md`: promotion checks.
+
+## Autonomy Stance
+
+The compiler is built for autonomous operation, not uncontrolled self-mutation.
+
+Allowed by default:
+
+- Compile changed intents.
+- Write generated artifacts under requested output paths.
+- Run local checks.
+- Maintain digest-addressed state.
+
+Gated by policy:
+
+- Public releases.
+- Persistent web or computer-use actions.
+- Credential changes.
+- Changes to the autonomy policy itself.
+
+This keeps recursive improvement practical: the system can propose and implement the next compiler slice, but promotion requires artifacts, tests, diffs, and rollback paths.
+
+## Development
+
+```bash
+uv run pytest
+uv run ruff check .
+```
+
+## GitHub Setup
+
+The repo includes GitHub Actions CI and issue/PR templates. The first remote is intended to be private by default until release policy is intentionally widened.

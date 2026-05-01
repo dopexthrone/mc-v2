@@ -1,0 +1,13 @@
+[Unit]
+Description=Semantic Compiler unattended compile loop
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/motherlabs/Desktop/semantic-compiler-codex-openai
+ExecStart=/home/motherlabs/.local/bin/uv run semantic-compiler run-loop --intents intents --out builds --interval 60
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

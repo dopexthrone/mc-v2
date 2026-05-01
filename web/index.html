@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Semantic Compiler Workbench</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #101315;
+        --panel: #181d20;
+        --panel-2: #20272b;
+        --text: #eef2e8;
+        --muted: #a9b3ab;
+        --cyan: #56c7d8;
+        --green: #9bcf77;
+        --amber: #e7b75f;
+        --red: #e46f61;
+        --line: #354046;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      button,
+      textarea {
+        font: inherit;
+      }
+
+      .app {
+        min-height: 100vh;
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 22px;
+        border-bottom: 1px solid var(--line);
+        background: #131719;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+
+      .sigil {
+        width: 34px;
+        height: 34px;
+        border: 1px solid var(--cyan);
+        display: grid;
+        place-items: center;
+        color: var(--cyan);
+        font-weight: 800;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 18px;
+        line-height: 1.15;
+      }
+
+      .digest {
+        color: var(--muted);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+
+      main {
+        display: grid;
+        grid-template-columns: minmax(280px, 0.95fr) minmax(360px, 1.2fr) minmax(280px, 0.95fr);
+        gap: 1px;
+        background: var(--line);
+        min-height: 0;
+      }
+
+      section {
+        background: var(--panel);
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .section-head {
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 14px;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .editor {
+        padding: 18px;
+        gap: 14px;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 300px;
+        flex: 1;
+        resize: none;
+        background: #0d1011;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 14px;
+        line-height: 1.45;
+      }
+
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      button {
+        border: 1px solid var(--cyan);
+        background: #102024;
+        color: var(--text);
+        padding: 10px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: #163039;
+      }
+
+      .metric-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1px;
+        background: var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .metric {
+        background: var(--panel-2);
+        padding: 14px 16px;
+      }
+
+      .metric strong {
+        display: block;
+        font-size: 24px;
+        color: var(--green);
+      }
+
+      .metric span {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .graph-wrap {
+        position: relative;
+        flex: 1;
+        min-height: 420px;
+      }
+
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        background: #111618;
+      }
+
+      .artifact-list {
+        padding: 14px;
+        overflow: auto;
+        gap: 10px;
+      }
+
+      .artifact {
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--amber);
+        border-radius: 6px;
+        padding: 12px;
+        background: #14191b;
+      }
+
+      .artifact b {
+        display: block;
+        margin-bottom: 4px;
+      }
+
+      .artifact p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.35;
+        font-size: 13px;
+      }
+
+      .policy {
+        border-top: 1px solid var(--line);
+        padding: 14px 18px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      @media (max-width: 980px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+
+        .graph-wrap {
+          min-height: 360px;
+        }
+
+        .digest {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <div class="brand">
+          <div class="sigil">SC</div>
+          <h1>Semantic Compiler Workbench</h1>
+        </div>
+        <div class="digest" id="digest">digest pending</div>
+      </header>
+      <main>
+        <section class="editor">
+          <div class="section-head">
+            <h2>Intent</h2>
+          </div>
+          <textarea id="intent">Build an agentic system from a vague request. It needs a TUI, agent-readable artifacts, token efficiency, OpenClaw adapter potential, autonomy policy, release loop, and self-compilation.</textarea>
+          <div class="toolbar">
+            <button id="compile">Compile Preview</button>
+            <button id="seed">Load Seed</button>
+          </div>
+          <div class="policy">
+            Autonomy profile: autonomous-safe. Compile loops are unattended and local. External release, persistent web access, and computer-use actions are gated by policy.
+          </div>
+        </section>
+        <section>
+          <div class="section-head">
+            <h2>Artifact Graph</h2>
+          </div>
+          <div class="metric-row">
+            <div class="metric"><strong id="tokens">0</strong><span>estimated tokens</span></div>
+            <div class="metric"><strong id="artifacts">14</strong><span>artifacts</span></div>
+            <div class="metric"><strong id="phases">7</strong><span>build phases</span></div>
+          </div>
+          <div class="graph-wrap">
+            <canvas id="graph"></canvas>
+          </div>
+        </section>
+        <section class="artifact-list" id="artifactList">
+          <div class="section-head">
+            <h2>Outputs</h2>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script>
+      const seed = `Build a Semantic Compiler for Agentic Systems from a vague request.
+
+The system should produce human and agent usable software. It needs a human-facing TUI that makes building agentic systems engaging, creative, and fun. A user should build at the next abstraction level and feel a token-efficiency advantage.
+
+The same system should be implementable on top of existing agent systems such as OpenClaw. Launch it once and keep it compiling while releases are prepared.`;
+
+      const outputs = [
+        ["manifest.json", "Entry points, digest, compiler version, artifact count."],
+        ["ir/semantic_ir.json", "Machine-readable system truth and stable contracts."],
+        ["human/brief.md", "Human summary with mission, principles, and phases."],
+        ["agent/context.md", "Token-efficient handoff capsule for implementation agents."],
+        ["agent/team.yaml", "Compiler architect, runtime engineer, toolsmith, designer, release captain."],
+        ["ops/autonomy_policy.md", "Allowed actions, gated actions, and never-allowed actions."],
+        ["adapters/openclaw.md", "Mapping from semantic IR to OpenClaw runtime objects."],
+        ["evals/checklist.md", "Promotion checks for completeness, safety, and release readiness."]
+      ];
+
+      const intentEl = document.getElementById("intent");
+      const digestEl = document.getElementById("digest");
+      const tokensEl = document.getElementById("tokens");
+      const artifactsEl = document.getElementById("artifacts");
+      const phasesEl = document.getElementById("phases");
+      const listEl = document.getElementById("artifactList");
+      const canvas = document.getElementById("graph");
+      const ctx = canvas.getContext("2d");
+
+      function hashText(text) {
+        let h = 2166136261;
+        for (let i = 0; i < text.length; i += 1) {
+          h ^= text.charCodeAt(i);
+          h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+        }
+        return (h >>> 0).toString(16).padStart(8, "0");
+      }
+
+      function compilePreview() {
+        const text = intentEl.value.trim();
+        const digest = hashText(text);
+        const tokenEstimate = Math.max(1, Math.ceil(text.split(/\s+/).length * 1.35));
+        digestEl.textContent = `digest ${digest}`;
+        tokensEl.textContent = tokenEstimate.toString();
+        artifactsEl.textContent = outputs.length.toString();
+        phasesEl.textContent = "7";
+        renderOutputs(digest);
+        drawGraph(digest);
+      }
+
+      function renderOutputs(digest) {
+        listEl.innerHTML = `<div class="section-head"><h2>Outputs</h2></div>`;
+        outputs.forEach(([name, body], index) => {
+          const item = document.createElement("div");
+          item.className = "artifact";
+          item.style.borderLeftColor = index % 3 === 0 ? "var(--cyan)" : index % 3 === 1 ? "var(--green)" : "var(--amber)";
+          item.innerHTML = `<b>${name}</b><p>${body} Digest-linked package: ${digest}.</p>`;
+          listEl.appendChild(item);
+        });
+      }
+
+      function drawGraph(digest) {
+        const rect = canvas.getBoundingClientRect();
+        const scale = window.devicePixelRatio || 1;
+        canvas.width = Math.floor(rect.width * scale);
+        canvas.height = Math.floor(rect.height * scale);
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+        const center = { x: w / 2, y: h / 2 };
+        const nodes = [
+          ["Intent", -150, -120, "#e7b75f"],
+          ["IR", 0, -150, "#56c7d8"],
+          ["Human", 150, -90, "#9bcf77"],
+          ["Agent", 155, 70, "#56c7d8"],
+          ["Ops", 0, 145, "#e46f61"],
+          ["Adapters", -155, 75, "#9bcf77"]
+        ];
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#354046";
+        nodes.forEach(([, x, y]) => {
+          ctx.beginPath();
+          ctx.moveTo(center.x, center.y);
+          ctx.lineTo(center.x + x, center.y + y);
+          ctx.stroke();
+        });
+        ctx.fillStyle = "#eef2e8";
+        ctx.strokeStyle = "#56c7d8";
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, 58, 0, Math.PI * 2);
+        ctx.fillStyle = "#162226";
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#eef2e8";
+        ctx.textAlign = "center";
+        ctx.font = "700 14px system-ui";
+        ctx.fillText("Compiler", center.x, center.y - 4);
+        ctx.font = "12px system-ui";
+        ctx.fillStyle = "#a9b3ab";
+        ctx.fillText(digest, center.x, center.y + 16);
+        nodes.forEach(([label, x, y, color]) => {
+          const nx = center.x + x;
+          const ny = center.y + y;
+          ctx.beginPath();
+          ctx.arc(nx, ny, 42, 0, Math.PI * 2);
+          ctx.fillStyle = "#181d20";
+          ctx.fill();
+          ctx.strokeStyle = color;
+          ctx.stroke();
+          ctx.fillStyle = "#eef2e8";
+          ctx.font = "700 13px system-ui";
+          ctx.fillText(label, nx, ny + 4);
+        });
+      }
+
+      document.getElementById("compile").addEventListener("click", compilePreview);
+      document.getElementById("seed").addEventListener("click", () => {
+        intentEl.value = seed;
+        compilePreview();
+      });
+      window.addEventListener("resize", compilePreview);
+      compilePreview();
+    </script>
+  </body>
+</html>
