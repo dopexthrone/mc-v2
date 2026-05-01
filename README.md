@@ -12,6 +12,15 @@ uv run semantic-compiler doctor
 uv run semantic-compiler compile examples/seed_intent.md --out builds/semantic-compiler-bootstrap
 ```
 
+One command unattended launch:
+
+```bash
+./scripts/launch.sh
+```
+
+This verifies the repo, installs a user systemd service, starts the 60-second compile loop, and writes logs under `logs/`.
+The command is safe to rerun; it refreshes the service file and restarts the loop.
+
 Human-facing TUI:
 
 ```bash

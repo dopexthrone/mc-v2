@@ -11,7 +11,21 @@ uv run semantic-compiler compile examples/seed_intent.md --out builds/semantic-c
 
 ## Launch Once, Keep Compiling
 
-Put intent files in `intents/`:
+Run one command:
+
+```bash
+./scripts/launch.sh
+```
+
+The launcher:
+
+- Installs dependencies.
+- Runs doctor, lint, tests, and one compile scan.
+- Seeds `intents/semantic-compiler.md` if no intent exists.
+- Installs and starts the user systemd service.
+- Writes logs to `logs/semantic-compiler.log` and `logs/semantic-compiler.err.log`.
+
+Manual foreground mode:
 
 ```bash
 mkdir -p intents

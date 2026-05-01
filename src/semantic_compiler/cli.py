@@ -152,7 +152,7 @@ def _run_loop_command(args: argparse.Namespace) -> int:
             changed += 1
         state["last_scan_unix"] = int(time.time())
         _write_state(state_path, state)
-        print(f"scan complete: {changed} changed intent(s)")
+        print(f"scan complete: {changed} changed intent(s)", flush=True)
         if args.once:
             return 0
         time.sleep(max(args.interval, 1))

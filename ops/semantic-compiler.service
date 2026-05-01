@@ -5,9 +5,12 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/home/motherlabs/Desktop/semantic-compiler-codex-openai
+Environment=PYTHONUNBUFFERED=1
 ExecStart=/home/motherlabs/.local/bin/uv run semantic-compiler run-loop --intents intents --out builds --interval 60
 Restart=always
 RestartSec=10
+StandardOutput=append:/home/motherlabs/Desktop/semantic-compiler-codex-openai/logs/semantic-compiler.log
+StandardError=append:/home/motherlabs/Desktop/semantic-compiler-codex-openai/logs/semantic-compiler.err.log
 
 [Install]
 WantedBy=default.target
