@@ -4,7 +4,7 @@ After=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/motherlabs/Desktop/semantic-compiler-codex-openai
+WorkingDirectory=%h/path/to/mc-v2
 Environment=PYTHONUNBUFFERED=1
 Environment=SEMANTIC_COMPILER_CPU=ollama
 Environment=SEMANTIC_COMPILER_MODEL=qwen3-coder:30b
@@ -14,11 +14,11 @@ Environment=SEMANTIC_COMPILER_RECURSIVE_MAX_DEPTH=2
 Environment=SEMANTIC_COMPILER_RECURSIVE_MAX_BREADTH=2
 Environment=SEMANTIC_COMPILER_RECURSIVE_MAX_COMPILES=1
 Environment=SEMANTIC_COMPILER_RECURSIVE_INTENTS=.semantic-compiler/recursive_intents
-ExecStart=/home/motherlabs/.local/bin/uv run semantic-compiler run-loop --intents intents --out builds --interval 60
+ExecStart=%h/.local/bin/uv run semantic-compiler run-loop --intents intents --out builds --interval 60
 Restart=always
 RestartSec=10
-StandardOutput=append:/home/motherlabs/Desktop/semantic-compiler-codex-openai/logs/semantic-compiler.log
-StandardError=append:/home/motherlabs/Desktop/semantic-compiler-codex-openai/logs/semantic-compiler.err.log
+StandardOutput=append:%h/path/to/mc-v2/logs/semantic-compiler.log
+StandardError=append:%h/path/to/mc-v2/logs/semantic-compiler.err.log
 
 [Install]
 WantedBy=default.target

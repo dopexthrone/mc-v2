@@ -1,14 +1,41 @@
-# Semantic Compiler
+# Semantic Compiler V2
 
-Semantic Compiler turns vague agentic-system intent into low-entropy build artifacts.
+Semantic Compiler V2 turns ambiguous agent-system intent into bounded build artifacts.
 
-The compiler source is natural English under `semantic_source/`. The LLM is the CPU. The Python in
-`src/semantic_compiler/` is only the deterministic harness: it loads English source, builds prompts,
-calls the configured model, validates JSON, writes artifacts, tracks digests, and keeps the runtime
-loop observable.
+The core source is natural language under `semantic_source/`. The LLM is treated as the CPU. The Python package in `src/semantic_compiler/` is the deterministic harness: it loads source, builds prompts, calls the configured model, validates structured output, writes artifacts, records digests, and keeps recursive work observable.
 
-This repo is the first local bootstrap. It is designed to run unattended while keeping model time,
-self-improvement, and release promotion explicit and reversible.
+## Abstract
+
+Most agent systems execute raw language too early. This project separates language into source, prompt, typed IR, artifact pack, evaluation checklist, and runtime adapter. The compiler may generate the next compiler slice, but promotion stays gated by artifacts, diffs, tests, and rollback paths.
+
+```text
+raw intent
+  -> English semantic source
+  -> LLM CPU
+  -> deterministic harness
+  -> semantic IR
+  -> human brief
+  -> agent context pack
+  -> tool and autonomy policy
+  -> eval checklist
+  -> runtime adapter
+```
+
+## Repository Role
+
+This repo owns the compiler harness for the public Motherlabs spine.
+
+- `semantic_source/` defines the compiler in controlled English.
+- `src/semantic_compiler/` owns execution, validation, state, and artifact writing.
+- `docs/ARCHITECTURE.md` maps the source-to-IR-to-runtime flow.
+- `examples/seed_intent.md` gives the minimal compile target.
+- `scripts/launch.sh` installs an unattended local compile loop.
+
+Related repos:
+
+- `context-world-model`: context as world-model thesis and training prototype.
+- `motherforge`: governed runtime-pack compiler kernel.
+- `alex-station`: QRPT interface and prompt-tree proof surface.
 
 ## Quick Start
 
@@ -18,16 +45,15 @@ uv run semantic-compiler doctor
 uv run semantic-compiler compile examples/seed_intent.md --out builds/semantic-compiler-bootstrap
 ```
 
-One command unattended launch:
+One-command unattended launch:
 
 ```bash
 ./scripts/launch.sh
 ```
 
-This verifies the repo, installs a user systemd service, starts the 60-second compile loop, and writes logs under `logs/`.
-The command is safe to rerun; it refreshes the service file and restarts the loop.
+The launcher verifies the repo, writes a user systemd service for the current checkout, starts the compile loop, and writes logs under `logs/`.
 
-The launcher auto-detects an Ollama model, preferring `qwen3-coder:30b` when present. Override it:
+Override the model CPU:
 
 ```bash
 SEMANTIC_COMPILER_CPU=ollama SEMANTIC_COMPILER_MODEL=qwen3-coder:30b ./scripts/launch.sh
@@ -46,13 +72,7 @@ mkdir -p intents builds
 uv run semantic-compiler run-loop --intents intents --out builds --interval 60
 ```
 
-Browser workbench:
-
-```bash
-xdg-open web/index.html
-```
-
-## What It Emits
+## Artifact Pack
 
 - `manifest.json`: artifact manifest and entrypoints.
 - `ir/semantic_ir.json`: stable machine-readable compiler truth.
@@ -69,27 +89,23 @@ xdg-open web/index.html
 - `model/validation.json`: output validity and errors.
 - `source/semantic_source/`: source snapshot used for the compile.
 
-## Autonomy Stance
-
-The compiler is built for autonomous operation, not uncontrolled self-mutation.
+## Autonomy Boundary
 
 Allowed by default:
 
-- Compile changed intents.
-- Write generated artifacts under requested output paths.
-- Call a configured local model CPU.
-- Run local checks.
-- Maintain digest-addressed state.
+- compile changed intents
+- write generated artifacts under requested output paths
+- call a configured local model CPU
+- run local checks
+- maintain digest-addressed state
 
 Gated by policy:
 
-- Public releases.
-- Persistent web or computer-use actions.
-- Credential changes.
-- Changes to the autonomy policy itself.
-
-This keeps recursive improvement practical: the English compiler can propose the next compiler slice,
-but promotion requires artifacts, tests, diffs, and rollback paths.
+- public releases
+- persistent web or computer-use actions
+- credential changes
+- autonomy-policy changes
+- external service mutation
 
 ## Development
 
@@ -107,6 +123,8 @@ uv run semantic-compiler compile examples/seed_intent.md \
   --out builds/mock-cpu-valid
 ```
 
-## GitHub Setup
+## License
 
-The repo includes GitHub Actions CI and issue/PR templates. The first remote is intended to be private by default until release policy is intentionally widened.
+Source-available, all rights reserved. See `LICENSE`, `NOTICE`, and `PROVENANCE.md`.
+
+The code and writing are public for reading, inspection, citation, and non-commercial evaluation. Commercial use, redistribution, model training on the contents, hosted-service reuse, and relicensing require written permission from Alex Roze / Motherlabs.
